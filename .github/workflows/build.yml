@@ -1,0 +1,36 @@
+name: Build ROBO
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  dsp-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S ROBO -B build-test -DROBO_TESTS_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-test
+      - run: ./build-test/robo_dsp_test
+
+  plugin:
+    needs: dsp-test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxext-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev
+      - run: cmake -S ROBO -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --target ROBO_VST3 --parallel 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ROBO-VST3-${{ runner.os }}
+          path: build/ROBO_artefacts/Release/VST3/
